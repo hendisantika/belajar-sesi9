@@ -42,6 +42,21 @@ resilience4j:
           - id.autochem.hacktiv8.report.common.BadRequestException
           - id.autochem.hacktiv8.report.common.NotFoundException
           - id.autochem.hacktiv8.report.common.BusinessConflictException
+    instances:
+      journal:                                      # @CircuitBreaker(name = "journal") di LedgerFacade
+        base-config: default
+        sliding-window-size: 20
+        wait-duration-in-open-state: 30s
+  retry:
+    instances:
+      journal:                                      # @Retry(name = "journal"): hanya GET (idempotent)
+        max-attempts: 3
+        wait-duration: 300ms
+        ignore-exceptions:                          # jangan retry error 4xx
+          - id.autochem.hacktiv8.report.common.BadRequestException
+          - id.autochem.hacktiv8.report.common.NotFoundException
+          - id.autochem.hacktiv8.report.common.BusinessConflictException
+          - io.github.resilience4j.circuitbreaker.CallNotPermittedException
 
 management:
   health:

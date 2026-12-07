@@ -28,7 +28,30 @@ paths:
         "400": { description: Parameter tidak valid }
         "401": { description: Unauthorized (profile lab) }
         "503":
-          description: journal-service tidak tersedia dan belum ada snapshot
+          description: journal-service tidak tersedia dan belum ada snapshot (atau gateway fallback)
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+  /api/v1/reports/ledger/{accountCode}:
+    get:
+      summary: Buku besar per akun (Sesi 9, via HTTP Service Client + circuit breaker/retry)
+      operationId: generalLedgerReport
+      parameters:
+        - { name: accountCode, in: path, required: true, schema: { type: string, example: "1102" } }
+        - { name: asOf, in: query, required: true, schema: { type: string, format: date, example: "2026-11-30" } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GeneralLedgerReport" }
+        "404":
+          description: Akun tidak ditemukan di journal-service
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "503":
+          description: journal-service tidak tersedia (setelah retry) atau circuit OPEN
           content:
             application/problem+json:
               schema: { $ref: "#/components/schemas/Problem" }
@@ -61,10 +84,31 @@ components:
         totalDebit: { type: number }
         totalCredit: { type: number }
         balanced: { type: boolean }
+    GeneralLedgerReport:
+      type: object
+      properties:
+        accountCode: { type: string }
+        asOf: { type: string, format: date }
+        entries:
+          type: array
+          items:
+            type: object
+            properties:
+              entryDate: { type: string, format: date }
+              entryNo: { type: string }
+              description: { type: string }
+              debit: { type: number }
+              credit: { type: number }
+              balance: { type: number, description: Saldo berjalan sesuai saldo normal akun }
+        totalDebit: { type: number }
+        totalCredit: { type: number }
+        endingBalance: { type: number }
     Problem:
       type: object
+      description: Error contract (RFC 9457) yang sama di gateway & semua service
       properties:
         title: { type: string }
         status: { type: integer }
         detail: { type: string }
+        correlationId: { type: string, description: Nilai X-Correlation-Id request ini }
 # Kontrak disepakati & di-review SEBELUM implementasi (contract-first)

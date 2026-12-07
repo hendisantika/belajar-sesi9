@@ -22,6 +22,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -210,4 +211,40 @@ class ReportServiceIntegrationTest {
                 .anySatisfy(cb -> assertThat(cb.getState()).isEqualTo(CircuitBreaker.State.OPEN));
     }
 
+    @Test
+    @SuppressWarnings("unchecked")
+    void ledgerViaHttpServiceClientRetriesTransientFailure() {
+        ledgerStatuses.add(503);                                                     // gagal sekali, lalu sukses
+
+        var res = get("/api/v1/reports/ledger/1102?asOf=2026-11-30", "trace-ledger");
+
+        assertThat(res.getStatusCode().value()).isEqualTo(200);
+        assertThat(ledgerHits.get()).isEqualTo(2);
+        assertThat(lastCorrelationId.get()).isEqualTo("trace-ledger");              // correlation ID via RestClient
+        assertThat((List<Map<String, Object>>) res.getBody().get("entries")).hasSize(2);
+        assertThat(new BigDecimal(res.getBody().get("endingBalance").toString())).isEqualByComparingTo("475000000");
+    }
+
+    @Test
+    void ledgerNotFoundIsNotRetriedAndPropagatedAs404() {
+        ledgerDefault.set(404);
+
+        var res = get("/api/v1/reports/ledger/9999?asOf=2026-11-30", "trace-404");
+
+        assertThat(res.getStatusCode().value()).isEqualTo(404);
+        assertThat(ledgerHits.get()).isEqualTo(1);                                  // 4xx tidak di-retry
+        assertThat(res.getBody()).containsEntry("title", "Not Found");
+    }
+
+    @Test
+    void ledgerDownIsRetriedThenReturns503Fallback() {
+        ledgerDefault.set(503);
+
+        var res = get("/api/v1/reports/ledger/1102?asOf=2026-11-30", "trace-ledger-down");
+
+        assertThat(res.getStatusCode().value()).isEqualTo(503);
+        assertThat(ledgerHits.get()).isEqualTo(3);                                  // max-attempts: 3
+        assertThat(res.getBody()).containsEntry("detail", "Data buku besar sementara tidak tersedia")
+                .containsEntry("correlationId", "trace-ledger-down");
+    }
 }
