@@ -28,4 +28,14 @@ public interface LedgerEntryRepository extends JpaRepository<LedgerEntry, Long> 
             order by a.code
             """)
     List<AccountTotals> totalsAsOf(LocalDate asOf);
+
+    /** Mutasi satu akun sampai dengan tanggal tertentu, urut kronologis. */
+    @Query("""
+            select new id.autochem.hacktiv8.journal.ledger.LedgerLine(
+                       l.entryDate, j.entryNo, j.description, l.debit, l.credit)
+            from LedgerEntry l join l.journalEntry j join l.account a
+            where a.code = :accountCode and l.entryDate <= :asOf
+            order by l.entryDate, l.id
+            """)
+    List<LedgerLine> linesOf(String accountCode, LocalDate asOf);
 }

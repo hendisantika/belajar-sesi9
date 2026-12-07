@@ -139,6 +139,23 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/ledger/{accountCode}:
+    get:
+      tags: [ ledger ]
+      summary: Buku besar per akun dengan saldo berjalan (dikonsumsi report-service)
+      operationId: accountLedger
+      parameters:
+        - { name: accountCode, in: path, required: true, schema: { type: string, example: "1102" } }
+        - { name: asOf, in: query, required: true, schema: { type: string, format: date, example: "2026-11-30" } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/AccountLedgerEntry" }
+        "404": { $ref: "#/components/responses/Problem" }
   /api/v1/ledger/trial-balance:
     get:
       tags: [ ledger ]
@@ -175,6 +192,15 @@ components:
         application/problem+json:
           schema: { $ref: "#/components/schemas/Problem" }
   schemas:
+    AccountLedgerEntry:
+      type: object
+      properties:
+        entryDate: { type: string, format: date }
+        entryNo: { type: string, example: JV-2026-0001 }
+        description: { type: string }
+        debit: { type: number }
+        credit: { type: number }
+        balance: { type: number, description: Saldo berjalan sesuai saldo normal akun }
     AccountType:
       type: string
       enum: [ ASSET, LIABILITY, EQUITY, REVENUE, EXPENSE ]

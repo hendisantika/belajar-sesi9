@@ -270,4 +270,18 @@ class JournalServiceIntegrationTest {
         assertThat(res.getBody()).containsEntry("correlationId", "trace-journal-1");
     }
 
+    @Test
+    @SuppressWarnings("unchecked")
+    void accountLedgerHasRunningBalanceAndUnknownAccountIs404() {
+        List<Map<String, Object>> bank = client().get().uri("/api/v1/ledger/1102?asOf=2026-11-30")
+                .retrieve().body(List.class);
+
+        assertThat(bank).hasSize(2);
+        assertThat(bank.get(0)).containsEntry("entryNo", "JV-2026-0001");
+        assertThat(new BigDecimal(bank.get(1).get("balance").toString())).isEqualByComparingTo("475000000");
+
+        int status = client().get().uri("/api/v1/ledger/9999?asOf=2026-11-30")
+                .exchange((req, res) -> res.getStatusCode().value());
+        assertThat(status).isEqualTo(404);
+    }
 }
