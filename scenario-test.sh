@@ -48,6 +48,23 @@ start_service() {
   done
 }
 
+# Pastikan gateway sudah menemukan journal-service & report-service di Eureka. Probe lewat route kontrak
+# OpenAPI yang tidak memakai circuit breaker, supaya 503 saat registry belum siap tidak membuat journalCB/reportCB OPEN.
+for svc in journal-service report-service; do
+  i=0
+  until [ "$(curl -s -o /dev/null -w '%{http_code}' "$GW/$svc/openapi.yml")" = 200 ]; do
+    [ "$i" -ge 120 ] && { echo "gateway belum menemukan $svc di Eureka"; exit 1; }
+    sleep 3; i=$((i + 3))
+  done
+done
+
+# Circuit breaker gateway yang masih OPEN (mis. sisa run sebelumnya, bagian 5) menolak semua request.
+# Tunggu wait-duration-in-open-state (20s) agar request berikutnya masuk HALF_OPEN.
+if curl -s "$GW/actuator/circuitbreakers" | jq -e '[.circuitBreakers[].state] | index("OPEN")' >/dev/null; then
+  echo "Circuit breaker gateway masih OPEN, menunggu 21 detik..."
+  sleep 21
+fi
+
 # Pastikan report-service sudah menemukan journal-service di Eureka sebelum mulai menguji
 i=0
 until curl -s "$GW/api/v1/reports/trial-balance?asOf=2026-11-30" | grep -q '"source":"LIVE"'; do

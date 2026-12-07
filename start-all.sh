@@ -85,12 +85,17 @@ start_group $INFRA
 start_group $BUSINESS
 start_group $EDGE
 
-# 4. Tunggu gateway bisa me-routing (cache registry Eureka ±30–60 detik)
+# 4. Tunggu gateway bisa me-routing (cache registry Eureka ±30–60 detik).
+#    Probe lewat route kontrak OpenAPI (/<service>/openapi.yml) yang TIDAK memakai circuit breaker.
+#    Jangan probe lewat route bisnis (mis. /api/v1/accounts): 503 "Unable to find instance" saat registry
+#    belum siap ikut dihitung sebagai kegagalan dan bisa membuat journalCB/reportCB OPEN sebelum dipakai.
 info "Menunggu gateway mendapatkan registry dari Eureka..."
-i=0
-until [ "$(curl -s -o /dev/null -w '%{http_code}' 'http://localhost:8080/api/v1/accounts?size=1')" = 200 ]; do
-  [ "$i" -ge "$TIMEOUT" ] && fail "Gateway belum bisa me-routing ke journal-service setelah ${TIMEOUT} detik"
-  sleep 3; i=$((i + 3))
+for svc in auth-service journal-service report-service; do
+  i=0
+  until [ "$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:8080/$svc/openapi.yml")" = 200 ]; do
+    [ "$i" -ge "$TIMEOUT" ] && fail "Gateway belum bisa me-routing ke $svc setelah ${TIMEOUT} detik"
+    sleep 3; i=$((i + 3))
+  done
 done
 ok "Gateway siap me-routing"
 
