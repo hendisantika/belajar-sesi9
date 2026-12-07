@@ -3,11 +3,13 @@ package id.autochem.hacktiv8.gateway.config;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cloud.gateway.filter.factory.RetryGatewayFilterFactory.RetryConfig;
 import org.springframework.cloud.gateway.route.RouteLocator;
+import org.springframework.cloud.gateway.route.builder.GatewayFilterSpec;
 import org.springframework.cloud.gateway.route.builder.RouteLocatorBuilder;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.util.unit.DataSize;
 
 /**
  * Created by IntelliJ IDEA.
@@ -36,25 +38,38 @@ public class GatewayRoutesConfig {
                                   @Value("${gateway.legacy-uri:http://localhost:8000}") String legacyUri) {
         return routes.routes()
                 .route("auth", r -> r.path("/api/v1/auth/**")
-                        .filters(f -> f.addRequestHeader(GATEWAY_HEADER, "autochem")
+                        .filters(f -> edge(f)
                                 .circuitBreaker(c -> c.setName("authCB").setFallbackUri("forward:/fallback/auth"))
                                 .retry(GatewayRoutesConfig::retryGetOnly))
                         .uri("lb://auth-service"))
                 .route("journal", r -> r.path("/api/v1/journals/**", "/api/v1/accounts/**", "/api/v1/ledger/**")
-                        .filters(f -> f.addRequestHeader(GATEWAY_HEADER, "autochem")
+                        .filters(f -> edge(f)
                                 .circuitBreaker(c -> c.setName("journalCB").setFallbackUri("forward:/fallback/journal"))
                                 .retry(GatewayRoutesConfig::retryGetOnly))
                         .uri("lb://journal-service"))
                 .route("report", r -> r.path("/api/v1/reports/**")
                         .and().method(HttpMethod.GET)                                   // hanya GET
-                        .filters(f -> f.addRequestHeader(GATEWAY_HEADER, "autochem")
+                        .filters(f -> edge(f)
                                 .circuitBreaker(c -> c.setName("reportCB").setFallbackUri("forward:/fallback/report"))
                                 .retry(GatewayRoutesConfig::retryGetOnly))
                         .uri("lb://report-service"))
                 .route("legacy", r -> r.path("/legacy/**")                              // strangler fig
-                        .filters(f -> f.rewritePath("/legacy/(?<rest>.*)", "/${rest}"))
+                        .filters(f -> edge(f).rewritePath("/legacy/(?<rest>.*)", "/${rest}"))
                         .uri(legacyUri))
                 .build();
+    }
+
+    /**
+     * Step 6 untuk route Java DSL. {@code default-filters} di YAML HANYA berlaku untuk route yang didefinisikan
+     * lewat properti (RouteDefinition), bukan route dari RouteLocatorBuilder, jadi dipasang eksplisit di sini.
+     */
+    static GatewayFilterSpec edge(GatewayFilterSpec f) {
+        return f.secureHeaders()                                                      // X-Frame-Options, HSTS, nosniff
+                // service tujuan juga mengembalikan X-Correlation-Id -> cukup satu di respons ke client
+                .dedupeResponseHeader("Access-Control-Allow-Origin Access-Control-Allow-Credentials X-Correlation-Id",
+                        "RETAIN_FIRST")
+                .setRequestSize(DataSize.ofMegabytes(2))                              // payload > 2MB -> 413
+                .addRequestHeader(GATEWAY_HEADER, "autochem");
     }
 
     /**

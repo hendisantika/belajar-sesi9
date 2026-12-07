@@ -134,6 +134,7 @@ class GatewayResilienceTest {
 
         String id = res.getHeaders().getFirst("X-Correlation-Id");
         assertThat(id).isNotBlank();
+        assertThat(res.getHeaders().get("X-Correlation-Id")).hasSize(1);           // tidak dobel
         assertThat(lastCorrelationId.get()).isEqualTo(id);          // service tujuan menerima ID yang sama
         assertThat(lastGatewayHeader.get()).isEqualTo("autochem");  // AddRequestHeader dari Java DSL
     }
@@ -212,4 +213,37 @@ class GatewayResilienceTest {
         assertThat(res.getStatusCode().value()).isEqualTo(404);
     }
 
+    @Test
+    void securityHeadersAreAddedToEveryRoute() {
+        var res = exchange("GET", "/api/v1/accounts", new HttpHeaders(), null);
+
+        assertThat(res.getHeaders().getFirst("X-Frame-Options")).isEqualTo("DENY");
+        assertThat(res.getHeaders().getFirst("X-Content-Type-Options")).isEqualTo("nosniff");
+        assertThat(res.getHeaders().getFirst("Strict-Transport-Security")).isNotBlank();
+    }
+
+    @Test
+    void corsPreflightIsAnsweredByGateway() {
+        var headers = new HttpHeaders();
+        headers.set("Origin", "http://localhost:3000");
+        headers.set("Access-Control-Request-Method", "POST");
+        headers.set("Access-Control-Request-Headers", "Idempotency-Key, Content-Type");
+
+        var allowed = exchange("OPTIONS", "/api/v1/journals", headers, null);
+        assertThat(allowed.getStatusCode().value()).isEqualTo(200);
+        assertThat(allowed.getHeaders().getFirst("Access-Control-Allow-Origin")).isEqualTo("http://localhost:3000");
+
+        headers.set("Origin", "http://evil.example");
+        assertThat(exchange("OPTIONS", "/api/v1/journals", headers, null).getStatusCode().value()).isEqualTo(403);
+    }
+
+    @Test
+    void payloadLargerThan2MbIsRejected() {
+        String big = "{\"x\":\"" + "a".repeat(2 * 1024 * 1024 + 10) + "\"}";
+
+        var res = exchange("POST", "/api/v1/journals", new HttpHeaders(), big);
+
+        assertThat(res.getStatusCode().value()).isEqualTo(413);
+        assertThat(journalHits.get()).isZero();
+    }
 }

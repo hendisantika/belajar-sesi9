@@ -16,6 +16,20 @@ spring:
           httpclient:
             connect-timeout: 2000            # ms, ke service tujuan
             response-timeout: 5s
+          # ---- Step 6: default filter untuk SEMUA route ----
+          default-filters:
+            - SecureHeaders                  # X-Frame-Options, HSTS, nosniff, ...
+            - DedupeResponseHeader=Access-Control-Allow-Origin Access-Control-Allow-Credentials X-Correlation-Id
+            - name: RequestSize
+              args: { maxSize: 2MB }         # tolak payload terlalu besar (413)
+          globalcors:
+            cors-configurations:
+              '[/api/**]':
+                allowed-origins: "${GATEWAY_CORS_ORIGINS:http://localhost:3000}"
+                allowed-methods: [ GET, POST, PUT, PATCH, DELETE, OPTIONS ]
+                allowed-headers: "*"
+                exposed-headers: [ X-Correlation-Id, Idempotent-Replayed, Location ]
+                max-age: 3600
           # Route bisnis (auth, journal, report, legacy) ada di GatewayRoutesConfig (Java DSL, Step 1).
           # Di sini hanya route kontrak OpenAPI untuk Swagger UI terpusat:
           #   GET /<service>/openapi.yml  ->  lb://<service>/openapi.yml
