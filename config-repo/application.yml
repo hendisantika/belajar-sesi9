@@ -18,4 +18,9 @@ management:
       show-details: always
 
 info:
-  training: Enterprise Java & Spring Boot Engineering - Sesi 8
+  training: Enterprise Java & Spring Boot Engineering - Sesi 9
+
+# Sesi 9: correlation ID (MDC "correlationId", diisi CorrelationIdFilter) otomatis ikut di setiap baris log
+logging:
+  pattern:
+    correlation: "[${spring.application.name:},%X{correlationId:-}] "
