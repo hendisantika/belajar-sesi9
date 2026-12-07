@@ -135,3 +135,41 @@ for i in 1 2; do curl -s -X POST -H "Idempotency-Key: post-JV-77" http://localho
 | gateway         | `GatewayRoutingTest`, `GatewayResilienceTest` (correlation ID, retry GET, 503 fallback, circuit OPEN, security headers, CORS, 413) |
 | journal-service | `JournalServiceIntegrationTest` (idempotency posting & create, 5 request paralel = 1 mutasi, 409, ledger per akun) |
 | report-service  | `ReportServiceIntegrationTest` (Feign fallback/snapshot, error decoder, retry, circuit OPEN, propagasi header), `JournalErrorDecoderTest` |
+
+Hasil terakhir di `main`:
+
+| Module          | Test | Status |
+|-----------------|-----:|--------|
+| config-server   | 1    | ✅     |
+| eureka-server   | 1    | ✅     |
+| auth-service    | 5    | ✅     |
+| journal-service | 22   | ✅     |
+| report-service  | 17   | ✅     |
+| gateway         | 21   | ✅     |
+| **Total**       | **67** | ✅   |
+
+Skenario end-to-end `./scenario-test.sh`: **19 lulus, 0 gagal** (detail di [docs/sesi9-test-result.md](docs/sesi9-test-result.md)).
+
+> **Tips:** selalu jalankan `./mvnw clean verify` setelah pindah commit/branch atau setelah me-rename file migrasi.
+> Tanpa `clean`, `target/classes/db/migration` masih menyimpan migrasi bernama lama di samping yang baru, sehingga
+> Flyway menjalankan keduanya dan test gagal dengan `relation "users" already exists`.
+
+## Riwayat commit
+
+Satu commit per task, masing-masing terhubung ke GitHub issue (format `#<issue> | @<user> | type(scope): pesan <emoji>`).
+
+| Issue | Commit    | Task                                                                    |
+|-------|-----------|-------------------------------------------------------------------------|
+| #2    | `fc8bf20` | chore(project): setup multi-module Spring Cloud dari deliverable Sesi 8 |
+| #3    | `d6c6be1` | refactor(flyway): rename migrasi ke `Vx_DDMMYYYY_HHMM__description.sql` |
+| #4    | `5ce60c0` | feat(observability): correlation ID + MDC di semua service              |
+| #5    | `68ad72a` | feat(gateway): route Java DSL, global filter correlation ID & access log |
+| #6    | `b48e1bb` | feat(gateway): timeout, retry GET, circuit breaker & fallback 503       |
+| #7    | `c31bd40` | feat(gateway): security headers, batas payload & CORS                   |
+| #8    | `b774109` | feat(journal): Idempotency-Key untuk create & posting jurnal            |
+| #9    | `e8c24b6` | feat(journal): buku besar per akun dengan saldo berjalan                |
+| #10   | `ec60338` | feat(report): OpenFeign JournalClient + fallbackFactory + error decoder |
+| #11   | `ebd7500` | feat(report): Spring HTTP Service Client + `@CircuitBreaker`/`@Retry`   |
+| #12   | `c3982bf` | chore(scripts): container PostgreSQL Sesi 9 & readiness start-all       |
+| #13   | `32c7ab5` | test(e2e): `scenario-test.sh` & hasil uji kegagalan/idempotency         |
+| #14   | `3df48d8` | docs(readme): dokumentasi Sesi 9 & arsitektur resilience                |
