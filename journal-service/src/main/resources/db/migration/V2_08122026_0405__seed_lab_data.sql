@@ -1,4 +1,4 @@
--- V2__seed_lab_data.sql : data contoh lab (COA, periode 2026, jurnal yang sudah diposting)
+-- V2_08122026_0405__seed_lab_data.sql : data contoh lab (COA, periode 2026, jurnal yang sudah diposting)
 
 INSERT INTO account (code, name, type, normal_balance) VALUES
     ('1101', 'Kas',                   'ASSET',     'DEBIT'),

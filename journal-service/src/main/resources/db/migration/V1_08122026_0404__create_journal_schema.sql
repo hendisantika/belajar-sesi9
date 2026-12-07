@@ -1,4 +1,4 @@
--- V1__create_journal_schema.sql : data milik journal-service (journal_db)
+-- V1_08122026_0404__create_journal_schema.sql : data milik journal-service (journal_db)
 -- Service lain TIDAK boleh query tabel ini langsung; akses hanya lewat API.
 
 CREATE TABLE account (

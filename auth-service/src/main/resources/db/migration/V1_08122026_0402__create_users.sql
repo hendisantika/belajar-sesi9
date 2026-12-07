@@ -1,4 +1,4 @@
--- V1__create_users.sql : skema standar JdbcUserDetailsManager
+-- V1_08122026_0402__create_users.sql : skema standar JdbcUserDetailsManager
 CREATE TABLE users (
     username  VARCHAR(50)  PRIMARY KEY,
     password  VARCHAR(100) NOT NULL,                -- hash BCrypt

@@ -1,4 +1,4 @@
--- V1__create_trial_balance_snapshot.sql : read model milik report-service (report_db)
+-- V1_08122026_0407__create_trial_balance_snapshot.sql : read model milik report-service (report_db)
 -- SALINAN untuk dibaca. Sumber kebenaran tetap ledger di journal-service.
 -- Disinkronkan via API saat ini; Sesi 13: transactional outbox + event.
 
