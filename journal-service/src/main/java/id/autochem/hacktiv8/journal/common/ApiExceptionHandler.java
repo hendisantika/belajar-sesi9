@@ -1,6 +1,8 @@
 package id.autochem.hacktiv8.journal.common;
 
+import id.autochem.hacktiv8.journal.idempotency.IdempotencyConflictException;
 import jakarta.validation.ConstraintViolationException;
+import org.slf4j.MDC;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -36,6 +38,11 @@ class ApiExceptionHandler {
         return problem(HttpStatus.UNPROCESSABLE_CONTENT, "Business Rule Violation", e.getMessage());
     }
 
+    @ExceptionHandler(IdempotencyConflictException.class)
+    ProblemDetail idempotencyConflict(IdempotencyConflictException e) {
+        return problem(HttpStatus.CONFLICT, "Idempotency Key Conflict", e.getMessage());
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     ProblemDetail invalidBody(MethodArgumentNotValidException e) {
         String detail = e.getBindingResult().getFieldErrors().stream()
@@ -52,6 +59,7 @@ class ApiExceptionHandler {
     private static ProblemDetail problem(HttpStatus status, String title, String detail) {
         ProblemDetail pd = ProblemDetail.forStatusAndDetail(status, detail);
         pd.setTitle(title);
+        pd.setProperty("correlationId", MDC.get(CorrelationIdFilter.MDC_KEY));   // error contract sama dengan gateway
         return pd;
     }
 }

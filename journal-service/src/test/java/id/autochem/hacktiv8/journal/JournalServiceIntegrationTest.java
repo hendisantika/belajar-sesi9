@@ -21,6 +21,9 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -172,4 +175,99 @@ class JournalServiceIntegrationTest {
         var invalid = postJson("/api/v1/journals", Map.of("description", ""));
         assertThat(invalid.getStatusCode().value()).isEqualTo(400);
     }
+
+    /** POST dengan header tambahan; status, header & body dikembalikan apa adanya (4xx tidak dilempar). */
+    @SuppressWarnings("unchecked")
+    ResponseEntity<Map<String, Object>> postWithHeaders(String uri, Object body, Map<String, String> headers) {
+        return client().post().uri(uri).contentType(MediaType.APPLICATION_JSON)
+                .headers(h -> headers.forEach(h::set)).body(body)
+                .exchange((req, res) -> ResponseEntity.status(res.getStatusCode()).headers(res.getHeaders())
+                        .body((Map<String, Object>) res.bodyTo(Map.class)));
+    }
+
+    Map<String, Object> draft(String description, int amount) {
+        return Map.of(
+                "entryDate", "2026-12-02",
+                "description", description,
+                "lines", List.of(
+                        Map.of("accountCode", "6201", "debit", amount),
+                        Map.of("accountCode", "1101", "credit", amount)));
+    }
+
+    @Test
+    void duplicatePostingWithSameIdempotencyKeyIsOneMutation() {
+        var created = postJson("/api/v1/journals", draft("Sewa idempotent", 1000000));
+        var id = created.getBody().get("id");
+        var key = Map.of("Idempotency-Key", "post-JV-" + id);
+        BigDecimal rentBefore = debitOf(getJson("/api/v1/ledger/trial-balance?asOf=2026-12-02"), "6201");
+
+        var first = postWithHeaders("/api/v1/journals/" + id + "/post", Map.of(), key);
+        var second = postWithHeaders("/api/v1/journals/" + id + "/post", Map.of(), key);
+
+        assertThat(first.getStatusCode().value()).isEqualTo(200);
+        assertThat(second.getStatusCode().value()).isEqualTo(200);
+        assertThat(first.getHeaders().getFirst("Idempotent-Replayed")).isEqualTo("false");
+        assertThat(second.getHeaders().getFirst("Idempotent-Replayed")).isEqualTo("true");
+        assertThat(second.getBody()).isEqualTo(first.getBody());                  // kedua respons sama
+
+        BigDecimal rentAfter = debitOf(getJson("/api/v1/ledger/trial-balance?asOf=2026-12-02"), "6201");
+        assertThat(rentAfter.subtract(rentBefore)).isEqualByComparingTo("1000000"); // GL tetap satu mutasi
+    }
+
+    @Test
+    void concurrentDuplicatePostingsProduceExactlyOneLedgerMutation() throws Exception {
+        var id = postJson("/api/v1/journals", draft("Sewa paralel", 2000000)).getBody().get("id");
+        var key = Map.of("Idempotency-Key", "post-paralel-" + id);
+        BigDecimal before = debitOf(getJson("/api/v1/ledger/trial-balance?asOf=2026-12-02"), "6201");
+
+        try (ExecutorService pool = Executors.newFixedThreadPool(5)) {
+            var futures = IntStream.range(0, 5)
+                    .mapToObj(i -> pool.submit(() -> postWithHeaders("/api/v1/journals/" + id + "/post", Map.of(), key)))
+                    .toList();
+            for (var f : futures) {
+                assertThat(f.get().getStatusCode().value()).isEqualTo(200);
+            }
+        }
+
+        BigDecimal after = debitOf(getJson("/api/v1/ledger/trial-balance?asOf=2026-12-02"), "6201");
+        assertThat(after.subtract(before)).isEqualByComparingTo("2000000");
+    }
+
+    @Test
+    void duplicateCreateWithSameKeyCreatesOneJournalAndReusedKeyIsConflict() {
+        var key = Map.of("Idempotency-Key", "create-sewa-001");
+        var first = postWithHeaders("/api/v1/journals", draft("Sewa create idempotent", 500000), key);
+        var second = postWithHeaders("/api/v1/journals", draft("Sewa create idempotent", 500000), key);
+
+        assertThat(first.getStatusCode().value()).isEqualTo(201);
+        assertThat(second.getStatusCode().value()).isEqualTo(201);
+        assertThat(second.getBody().get("id")).isEqualTo(first.getBody().get("id"));
+        assertThat(second.getBody().get("entryNo")).isEqualTo(first.getBody().get("entryNo"));
+
+        var reused = postWithHeaders("/api/v1/journals", draft("Request lain, key sama", 750000), key);
+        assertThat(reused.getStatusCode().value()).isEqualTo(409);
+        assertThat(reused.getBody()).containsEntry("title", "Idempotency Key Conflict");
+    }
+
+    @Test
+    void failedPostingDoesNotConsumeIdempotencyKey() {
+        var key = Map.of("Idempotency-Key", "post-tidak-ada");
+        assertThat(postWithHeaders("/api/v1/journals/999999/post", Map.of(), key).getStatusCode().value()).isEqualTo(404);
+        assertThat(postWithHeaders("/api/v1/journals/999999/post", Map.of(), key).getStatusCode().value()).isEqualTo(404);
+    }
+
+    @Test
+    void invalidIdempotencyKeyIsRejected() {
+        var res = postWithHeaders("/api/v1/journals/1/post", Map.of(), Map.of("Idempotency-Key", "spasi tidak boleh"));
+        assertThat(res.getStatusCode().value()).isEqualTo(400);
+    }
+
+    @Test
+    void correlationIdIsEchoedAndIncludedInErrors() {
+        var res = postWithHeaders("/api/v1/journals/999999/post", Map.of(), Map.of("X-Correlation-Id", "trace-journal-1"));
+
+        assertThat(res.getHeaders().getFirst("X-Correlation-Id")).isEqualTo("trace-journal-1");
+        assertThat(res.getBody()).containsEntry("correlationId", "trace-journal-1");
+    }
+
 }

@@ -82,6 +82,8 @@ paths:
       tags: [ journals ]
       summary: Buat jurnal DRAFT (harus balance, periode OPEN, dalam batas backdate)
       operationId: createJournal
+      parameters:
+        - $ref: "#/components/parameters/idempotencyKey"
       requestBody:
         required: true
         content:
@@ -89,12 +91,15 @@ paths:
             schema: { $ref: "#/components/schemas/CreateJournalRequest" }
       responses:
         "201":
-          description: Created
+          description: Created (atau respons tersimpan bila Idempotency-Key sudah pernah dipakai)
+          headers:
+            Idempotent-Replayed: { $ref: "#/components/headers/IdempotentReplayed" }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Journal" }
         "400": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
   /api/v1/journals/{id}:
     get:
@@ -113,17 +118,26 @@ paths:
   /api/v1/journals/{id}/post:
     post:
       tags: [ journals ]
-      summary: Posting jurnal DRAFT ke general ledger
+      summary: Posting jurnal DRAFT ke general ledger (idempotent dengan header Idempotency-Key)
+      description: |
+        Dengan Idempotency-Key, request duplikat (retry client, timeout di gateway, klik dua kali) menerima
+        respons yang sama dan ledger tetap SATU mutasi. Tanpa key, posting ulang ditolak 422.
+        Key yang sama untuk jurnal lain -> 409.
       operationId: postJournal
       parameters:
         - $ref: "#/components/parameters/journalId"
+        - $ref: "#/components/parameters/idempotencyKey"
       responses:
         "200":
           description: OK
+          headers:
+            Idempotent-Replayed: { $ref: "#/components/headers/IdempotentReplayed" }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Journal" }
+        "400": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
   /api/v1/ledger/trial-balance:
     get:
@@ -140,7 +154,17 @@ paths:
               schema: { $ref: "#/components/schemas/TrialBalance" }
         "400": { $ref: "#/components/responses/Problem" }
 components:
+  headers:
+    IdempotentReplayed:
+      description: "true bila respons diambil dari penyimpanan Idempotency-Key (request duplikat)"
+      schema: { type: boolean }
   parameters:
+    idempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: Kunci unik dari client per operasi (mis. post-JV-77); request duplikat tidak dieksekusi ulang
+      schema: { type: string, pattern: "^[A-Za-z0-9._:-]{1,100}$", example: post-JV-77 }
     page: { name: page, in: query, schema: { type: integer, minimum: 0, default: 0 } }
     size: { name: size, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
     journalId: { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
