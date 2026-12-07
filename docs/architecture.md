@@ -1,4 +1,4 @@
-# Arsitektur Sesi 8 — Microservice Boundaries: Auth, Journal & Reporting
+# Arsitektur Sesi 8–9 — Microservice Boundaries, Gateway & Resilience
 
 ## 1. Kenapa dipisah? (Modular Monolith vs Microservices)
 
@@ -148,3 +148,32 @@ flowchart LR
 | API gateway          | Spring Cloud Gateway                  | Ingress / Gateway API                     |
 | Load balancing       | Spring Cloud LoadBalancer (`lb://`)   | kube-proxy (Service)                      |
 | HTTP antar service   | RestClient `@LoadBalanced` (OpenFeign: Sesi 9) | sama                             |
+
+## 9. Sesi 9 — Gateway, OpenFeign, Resilience & Idempotency
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant G as Gateway :8080
+    participant R as report-service
+    participant J as journal-service
+    C->>G: GET /api/v1/reports/trial-balance (X-Correlation-Id opsional)
+    Note over G: CorrelationIdGlobalFilter (buat/terima ID)<br/>CircuitBreaker(reportCB) → Retry(GET, koneksi gagal/502)<br/>SecureHeaders, RequestSize, CORS
+    G->>R: lb://report-service + X-Correlation-Id
+    Note over R: CorrelationIdFilter → MDC<br/>OpenFeign JournalClient (CB + fallbackFactory)
+    R->>J: lb://journal-service + X-Correlation-Id + Authorization
+    J-->>R: 200 / 4xx (→ JournalErrorDecoder) / gagal (→ fallback)
+    R-->>G: 200 LIVE / 200 SNAPSHOT / 503 ProblemDetail
+    G-->>C: respons + X-Correlation-Id (fallback 503 bila report-service mati/circuit OPEN)
+```
+
+| Lapisan         | Timeout                         | Retry                                  | Circuit breaker                     | Fallback                                 |
+|-----------------|---------------------------------|----------------------------------------|-------------------------------------|------------------------------------------|
+| Gateway         | connect 2s, response 5s, TL 4s  | GET saja, 2x, koneksi gagal/502        | `authCB`, `journalCB`, `reportCB`   | `forward:/fallback/{service}` → 503      |
+| report → journal (Feign) | connect 2s, read 3s    | tidak (Feign)                          | per method (`JournalClient...`)     | snapshot read model, atau 503            |
+| report → journal (HTTP Service Client) | connect 2s, read 5s | `@Retry(journal)` 3x / 300ms   | `@CircuitBreaker(journal)`          | 503 "Data buku besar sementara tidak tersedia" |
+
+**Idempotency posting** (journal-service): `INSERT INTO idempotency_key ... ON CONFLICT DO NOTHING` di transaksi yang
+sama dengan posting + ledger. Request paralel dengan key sama menunggu row lock transaksi pertama, lalu menerima
+respons tersimpan (`Idempotent-Replayed: true`). Aksi gagal → rollback termasuk klaim key → client boleh mengulang.
+POST tidak pernah di-retry otomatis oleh gateway; client yang me-retry wajib mengirim `Idempotency-Key`.
