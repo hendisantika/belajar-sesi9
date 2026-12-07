@@ -69,6 +69,32 @@ belajar-sesi9/
 Semua error memakai **error contract yang sama** (RFC 9457 `application/problem+json`) termasuk `correlationId`,
 baik dari gateway (fallback 503), journal-service, maupun report-service.
 
+## Swagger UI terpusat
+
+Semua kontrak API bisa dibuka dari satu tempat di gateway: **http://localhost:8080/swagger-ui**. Pilih service
+lewat dropdown *Select a definition*. Kontrak yang terbuka pertama adalah `journal-service`.
+
+```
+Browser ──> gateway :8080 /swagger-ui            (springdoc-openapi-starter-webflux-ui)
+               ├─ /auth-service/openapi.yml     ──> lb://auth-service/openapi.yml
+               ├─ /journal-service/openapi.yml  ──> lb://journal-service/openapi.yml
+               └─ /report-service/openapi.yml   ──> lb://report-service/openapi.yml
+```
+
+- **Contract-first:** setiap service menyimpan `openapi.yml` di root module, ikut dimasukkan ke build lewat
+  `pom.xml`, lalu disajikan di `/openapi.yml` tanpa login.
+- **Konfigurasi:** `springdoc.swagger-ui.urls` dan route kontrak `*-openapi` ada di
+  `gateway/src/main/resources/application.yml`. Route-route ini dicari lewat Eureka, jadi tidak ada host/port yang di-hardcode.
+- **Try it out lewat gateway:** server default di setiap kontrak adalah `http://localhost:8080`. Request dari
+  Swagger memakai origin yang sama (tanpa CORS) dan tetap mendapat correlation ID, circuit breaker, dan security headers.
+  Endpoint yang butuh login memakai HTTP Basic, mis. `budi` / `secret`.
+- **Kontrak Sesi 9** sudah tercantum: header `Idempotency-Key` & `Idempotent-Replayed`, respons 409,
+  `GET /api/v1/ledger/{accountCode}`, `GET /api/v1/reports/ledger/{accountCode}`, dan `correlationId` di ProblemDetail.
+- **Swagger UI per service** tetap ada untuk debugging langsung: `http://localhost:8081/swagger-ui` (auth),
+  `:8082` (journal), `:8083` (report).
+- **Test:** `GatewayRoutingTest` mengecek ketiga route `openapi.yml`, `/v3/api-docs/swagger-config`, dan
+  `/swagger-ui` → `index.html`.
+
 ## Keputusan resilience
 
 - **Timeout wajib**: gateway connect 2s / response 5s, TimeLimiter 4s; Feign connect 2s / read 3s (journal-service);
