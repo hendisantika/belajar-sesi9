@@ -1,4 +1,5 @@
 # pom.xml: spring-cloud-starter-gateway-server-webflux (2025.0+)
+#          spring-cloud-starter-circuitbreaker-reactor-resilience4j (Sesi 9)
 #          spring-cloud-starter-netflix-eureka-client, spring-cloud-starter-config
 server:
   port: ${SERVER_PORT:8080}
@@ -11,10 +12,14 @@ spring:
     gateway:
       server:
         webflux:
+          # ---- Step 4: timeout global ke service tujuan (wajib; tanpa timeout koneksi bisa tertahan lama) ----
+          httpclient:
+            connect-timeout: 2000            # ms, ke service tujuan
+            response-timeout: 5s
           # Route bisnis (auth, journal, report, legacy) ada di GatewayRoutesConfig (Java DSL, Step 1).
+          # Di sini hanya route kontrak OpenAPI untuk Swagger UI terpusat:
+          #   GET /<service>/openapi.yml  ->  lb://<service>/openapi.yml
           routes:
-            # Kontrak OpenAPI tiap service, dipakai Swagger UI terpusat di gateway:
-            #   GET /<service>/openapi.yml  ->  lb://<service>/openapi.yml
             - id: auth-openapi
               uri: lb://auth-service
               predicates: [ "Path=/auth-service/openapi.yml" ]
@@ -27,6 +32,35 @@ spring:
               uri: lb://report-service
               predicates: [ "Path=/report-service/openapi.yml" ]
               filters: [ "SetPath=/openapi.yml" ]
+
+# ---- Step 4: circuit breaker & time limiter per route (nama = setName(...) di GatewayRoutesConfig) ----
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 10
+        minimum-number-of-calls: 5           # baru dinilai setelah 5 panggilan
+        failure-rate-threshold: 50           # >= 50% gagal -> OPEN
+        wait-duration-in-open-state: 20s     # OPEN 20 detik, lalu HALF_OPEN
+        permitted-number-of-calls-in-half-open-state: 3
+        automatic-transition-from-open-to-half-open-enabled: true
+        register-health-indicator: true
+    instances:
+      authCB: { base-config: default }
+      journalCB: { base-config: default }
+      reportCB: { base-config: default }
+  timelimiter:
+    configs:
+      default:
+        timeout-duration: 4s                 # < response-timeout, sehingga yang menang fallback 503
+    instances:
+      authCB: { base-config: default }
+      journalCB: { base-config: default }
+      reportCB: { base-config: default }
+
+gateway:
+  legacy-uri: ${LEGACY_URI:http://localhost:8000}   # aplikasi lama (Laravel) di belakang /legacy/** (strangler fig)
 
 # Swagger UI terpusat: http://localhost:8080/swagger-ui
 # Pilih service lewat dropdown "Select a definition". Server default di setiap kontrak adalah
@@ -43,8 +77,10 @@ springdoc:
         url: /report-service/openapi.yml
     urls-primary-name: journal-service
 
-# Header Authorization (HTTP Basic lab) diteruskan apa adanya ke service tujuan.
-# Rute aktif: GET http://localhost:8080/actuator/gateway/routes
+logging:
+  level:
+    id.autochem.hacktiv8.gateway: INFO
 
-gateway:
-  legacy-uri: ${LEGACY_URI:http://localhost:8000}   # aplikasi lama (Laravel) di belakang /legacy/** (strangler fig)
+# Header Authorization (HTTP Basic lab) diteruskan apa adanya ke service tujuan.
+# Rute aktif:        GET http://localhost:8080/actuator/gateway/routes
+# Status circuit:    GET http://localhost:8080/actuator/circuitbreakers

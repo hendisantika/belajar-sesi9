@@ -1,16 +1,20 @@
 # ---- config-repo/gateway.yml : khusus gateway ----
-# Route didefinisikan di gateway/src/main/resources/application.yml (lihat Step 13).
-# Di sini hanya tambahan: endpoint actuator gateway untuk melihat route aktif.
+# Route bisnis ada di GatewayRoutesConfig (Java DSL), timeout/CORS/default-filter/Resilience4j di
+# gateway/src/main/resources/application.yml (terikat erat dengan kode: nama circuit breaker & route).
+# Di sini hanya yang bergantung environment: endpoint actuator & origin CORS.
 management:
   endpoints:
     web:
       exposure:
-        include: health, info, refresh, gateway
+        include: health, info, refresh, gateway, circuitbreakers, circuitbreakerevents
   endpoint:
     gateway:
       access: read-only   # endpoint gateway tidak aktif secara default; read-only = lihat route saja
+  health:
+    circuitbreakers:
+      enabled: true       # status circuit ikut tampil di /actuator/health
 
 info:
   service:
     owner: gateway
-    data: tidak memiliki data (hanya routing)
+    data: tidak memiliki data (routing, correlation ID, resilience)
