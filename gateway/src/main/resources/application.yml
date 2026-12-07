@@ -11,16 +11,8 @@ spring:
     gateway:
       server:
         webflux:
+          # Route bisnis (auth, journal, report, legacy) ada di GatewayRoutesConfig (Java DSL, Step 1).
           routes:
-            - id: auth
-              uri: lb://auth-service              # lb:// = cari di Eureka + load balance
-              predicates: [ "Path=/api/v1/auth/**" ]
-            - id: journal
-              uri: lb://journal-service
-              predicates: [ "Path=/api/v1/accounts/**,/api/v1/journals/**,/api/v1/ledger/**" ]
-            - id: report
-              uri: lb://report-service
-              predicates: [ "Path=/api/v1/reports/**" ]
             # Kontrak OpenAPI tiap service, dipakai Swagger UI terpusat di gateway:
             #   GET /<service>/openapi.yml  ->  lb://<service>/openapi.yml
             - id: auth-openapi
@@ -53,3 +45,6 @@ springdoc:
 
 # Header Authorization (HTTP Basic lab) diteruskan apa adanya ke service tujuan.
 # Rute aktif: GET http://localhost:8080/actuator/gateway/routes
+
+gateway:
+  legacy-uri: ${LEGACY_URI:http://localhost:8000}   # aplikasi lama (Laravel) di belakang /legacy/** (strangler fig)
