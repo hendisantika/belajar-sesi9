@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Hentikan semua service lab Sesi 8 (urutan kebalikan dari start-all.sh).
+# Hentikan semua service lab Sesi 9 (urutan kebalikan dari start-all.sh).
 #
 #   ./stop-all.sh         # hentikan service Spring Boot, PostgreSQL tetap jalan
 #   ./stop-all.sh --db    # sekaligus matikan container PostgreSQL (data di volume tetap aman)

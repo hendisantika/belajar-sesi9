@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Jalankan semua service lab Sesi 8 di background, sesuai urutan:
+# Jalankan semua service lab Sesi 9 di background, sesuai urutan:
 #   PostgreSQL (docker compose) -> config-server -> eureka-server -> auth/journal/report -> gateway
 #
 #   ./start-all.sh                        # build otomatis bila jar belum ada
@@ -46,7 +46,7 @@ if $need_build; then
 fi
 
 # 2. PostgreSQL
-if [ -z "$(docker ps -q --filter name=^autochem-postgres$ --filter status=running)" ]; then
+if [ -z "$(docker ps -q --filter name=^autochem-postgres-sesi9$ --filter status=running)" ]; then
   port_in_use "$POSTGRES_PORT" && fail "Port $POSTGRES_PORT sudah dipakai proses lain. Coba: POSTGRES_PORT=55432 ./start-all.sh"
   info "Start PostgreSQL di port $POSTGRES_PORT..."
   (cd "$ROOT" && docker compose up -d --wait >/dev/null 2>&1) || fail "PostgreSQL gagal start (cek: docker compose logs postgres)"
@@ -94,6 +94,15 @@ until [ "$(curl -s -o /dev/null -w '%{http_code}' 'http://localhost:8080/api/v1/
 done
 ok "Gateway siap me-routing"
 
+# 5. Tunggu report-service bisa memanggil journal-service (OpenFeign via Eureka)
+info "Menunggu report-service menemukan journal-service..."
+i=0
+until curl -s 'http://localhost:8083/api/v1/reports/trial-balance?asOf=2026-11-30' | grep -q '"source":"LIVE"'; do
+  [ "$i" -ge "$TIMEOUT" ] && fail "report-service belum bisa memanggil journal-service setelah ${TIMEOUT} detik"
+  sleep 5; i=$((i + 5))
+done
+ok "report-service -> journal-service siap"
+
 cat <<EOF
 
 Semua service berjalan:
@@ -106,7 +115,9 @@ Semua service berjalan:
 
 Coba:
   curl -u budi:secret http://localhost:8080/api/v1/auth/me
-  curl "http://localhost:8080/api/v1/reports/trial-balance?asOf=2026-11-30"
+  curl -i "http://localhost:8080/api/v1/reports/trial-balance?asOf=2026-11-30"   # lihat X-Correlation-Id
+  curl http://localhost:8080/actuator/circuitbreakers
+  ./scenario-test.sh                       # Step 10: uji correlation ID, idempotency & kegagalan terarah
 
 Log: logs/<service>.log   |   Stop: ./stop-all.sh [--db]
 EOF

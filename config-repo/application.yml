@@ -3,10 +3,17 @@ eureka:
   client:
     service-url:
       defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+    registry-fetch-interval-seconds: 5     # lab: registry lokal cepat diperbarui (default 30 detik)
   instance:
     prefer-ip-address: false
     lease-renewal-interval-in-seconds: 10   # lab: heartbeat lebih cepat (default 30 detik)
     lease-expiration-duration-in-seconds: 30 # lab: evict lebih cepat (default 90 detik)
+
+spring:
+  cloud:
+    loadbalancer:
+      cache:
+        ttl: 5s                            # lab: cache daftar instance LoadBalancer (default 35 detik)
 
 management:
   endpoints:

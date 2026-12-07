@@ -1,4 +1,4 @@
-# PostgreSQL untuk lab Sesi 8.
+# PostgreSQL untuk lab Sesi 9 (container terpisah dari Sesi 8).
 # Satu server, TIGA database terpisah: setiap service memiliki datanya sendiri
 # (auth_db, journal_db, report_db) dan tidak boleh query ke database service lain.
 #
@@ -9,7 +9,7 @@
 services:
   postgres:
     image: postgres:19-alpine3.24
-    container_name: autochem-postgres
+    container_name: autochem-postgres-sesi9
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
