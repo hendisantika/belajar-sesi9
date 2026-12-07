@@ -9,7 +9,9 @@ spring:
 
 report:
   journal-service:
-    base-url: http://journal-service   # nama logis di Eureka, BUKAN host:port
+    base-url: http://journal-service   # nama logis di Eureka untuk LedgerClient (HTTP Service Client)
+# OpenFeign JournalClient memakai @FeignClient(name = "journal-service") -> juga dicari lewat Eureka.
+# Timeout Feign & Resilience4j: report-service/src/main/resources/application.yml (terikat nama client/circuit di kode)
 
 info:
   service:

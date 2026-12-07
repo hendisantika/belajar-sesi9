@@ -1,8 +1,9 @@
 package id.autochem.hacktiv8.report.client;
 
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Component;
-import org.springframework.web.client.RestClient;
+import org.springframework.cloud.openfeign.FeignClient;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 
 import java.time.LocalDate;
 
@@ -17,21 +18,13 @@ import java.time.LocalDate;
  * Time: 04.10
  */
 /**
- * Klien HTTP ke journal-service. URL memakai NAMA SERVICE (http://journal-service), bukan host:port;
- * alamat instance dicari lewat Eureka dan dipilih oleh Spring Cloud LoadBalancer.
+ * Step 7: HTTP client deklaratif (OpenFeign). Tanpa {@code url}: nama service dicari lewat Eureka +
+ * client-side load balancing. Timeout & error decoder diatur per client di application.yml (Step 8),
+ * circuit breaker aktif lewat {@code spring.cloud.openfeign.circuitbreaker.enabled=true}.
  */
-@Component
-public class JournalClient {
+@FeignClient(name = "journal-service", fallbackFactory = JournalClientFallback.class)
+public interface JournalClient {
 
-    private final RestClient journal;
-
-    public JournalClient(RestClient.Builder builder,
-                         @Value("${report.journal-service.base-url:http://journal-service}") String baseUrl) {
-        this.journal = builder.baseUrl(baseUrl).build();
-    }
-
-    public JournalTrialBalance trialBalance(LocalDate asOf) {
-        return journal.get().uri("/api/v1/ledger/trial-balance?asOf={d}", asOf)
-                .retrieve().body(JournalTrialBalance.class);
-    }
+    @GetMapping("/api/v1/ledger/trial-balance")
+    JournalTrialBalance trialBalance(@RequestParam("asOf") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate asOf);
 }

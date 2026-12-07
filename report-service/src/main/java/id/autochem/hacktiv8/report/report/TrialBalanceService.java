@@ -1,12 +1,12 @@
 package id.autochem.hacktiv8.report.report;
 
 import id.autochem.hacktiv8.report.client.JournalClient;
+import id.autochem.hacktiv8.report.common.ServiceUnavailableException;
 import id.autochem.hacktiv8.report.report.ReportTrialBalance.Source;
 import id.autochem.hacktiv8.report.snapshot.TrialBalanceSnapshotRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
-import org.springframework.web.client.RestClientException;
 
 import java.time.Clock;
 import java.time.LocalDate;
@@ -24,6 +24,7 @@ import java.time.LocalDate;
 /**
  * Neraca saldo untuk laporan. Sumber kebenaran: journal-service. report-service menyimpan salinan
  * (read model) supaya laporan tetap bisa dibaca saat journal-service sedang tidak tersedia.
+ * Sesi 9: pemanggilan lewat OpenFeign {@link JournalClient} (circuit breaker + fallbackFactory).
  */
 @Service
 public class TrialBalanceService {
@@ -42,16 +43,19 @@ public class TrialBalanceService {
 
     public ReportTrialBalance asOf(LocalDate date) {
         try {
+            log.info("Ambil neraca saldo {} dari journal-service (OpenFeign)", date);
             var live = journal.trialBalance(date);
             snapshots.save(live, clock.instant());
             return ReportTrialBalance.of(live, Source.LIVE);
-        } catch (RestClientException | IllegalStateException e) {
-            // IllegalStateException: LoadBalancer tidak menemukan instance journal-service di Eureka
-            log.warn("journal-service tidak tersedia ({}), memakai snapshot report_db untuk {}", e.getMessage(), date);
+        } catch (ServiceUnavailableException e) {
+            // dari JournalClientFallback: koneksi gagal, timeout, 5xx, tidak ada instance di Eureka, atau circuit OPEN.
+            // Error 4xx (mis. 400 tanggal tidak valid) tidak ditangkap: diteruskan ke client apa adanya.
+            log.warn("{}; memakai snapshot report_db untuk {}", e.getMessage(), date);
             return snapshots.find(date)
                     .map(s -> ReportTrialBalance.of(s, Source.SNAPSHOT))
-                    .orElseThrow(() -> new JournalUnavailableException(
-                            "journal-service tidak tersedia dan belum ada snapshot untuk " + date, e));
+                    .orElseThrow(() -> new ServiceUnavailableException(
+                            "Neraca saldo " + date + " sementara tidak tersedia: journal-service tidak dapat dihubungi"
+                                    + " dan belum ada snapshot"));
         }
     }
 }
