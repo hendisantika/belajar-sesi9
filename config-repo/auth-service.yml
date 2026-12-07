@@ -1,0 +1,13 @@
+# ---- config-repo/auth-service.yml : khusus auth-service (pemilik data user & role) ----
+spring:
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/auth_db
+    username: ${AUTH_DB_USER:auth}
+    password: ${AUTH_DB_PASS:auth}
+  flyway:
+    enabled: true
+
+info:
+  service:
+    owner: auth-service
+    data: users, authorities

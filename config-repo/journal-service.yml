@@ -1,0 +1,21 @@
+# ---- config-repo/journal-service.yml : khusus journal-service (pemilik COA, jurnal, ledger) ----
+spring:
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/journal_db
+    username: ${JOURNAL_DB_USER:journal}
+    password: ${JOURNAL_DB_PASS:journal}
+  jpa:
+    hibernate:
+      ddl-auto: validate   # skema milik Flyway
+    open-in-view: false
+  flyway:
+    enabled: true
+
+accounting:
+  posting:
+    allow-backdate-days: 7   # properti bisnis, bisa di-refresh (POST /actuator/refresh)
+
+info:
+  service:
+    owner: journal-service
+    data: account, period, journal_entry, journal_line, ledger_entry

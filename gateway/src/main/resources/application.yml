@@ -1,0 +1,55 @@
+# pom.xml: spring-cloud-starter-gateway-server-webflux (2025.0+)
+#          spring-cloud-starter-netflix-eureka-client, spring-cloud-starter-config
+server:
+  port: ${SERVER_PORT:8080}
+spring:
+  application:
+    name: gateway
+  config:
+    import: "optional:configserver:${CONFIG_SERVER_URL:http://localhost:8888}"   # Eureka URL dari sini
+  cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+            - id: auth
+              uri: lb://auth-service              # lb:// = cari di Eureka + load balance
+              predicates: [ "Path=/api/v1/auth/**" ]
+            - id: journal
+              uri: lb://journal-service
+              predicates: [ "Path=/api/v1/accounts/**,/api/v1/journals/**,/api/v1/ledger/**" ]
+            - id: report
+              uri: lb://report-service
+              predicates: [ "Path=/api/v1/reports/**" ]
+            # Kontrak OpenAPI tiap service, dipakai Swagger UI terpusat di gateway:
+            #   GET /<service>/openapi.yml  ->  lb://<service>/openapi.yml
+            - id: auth-openapi
+              uri: lb://auth-service
+              predicates: [ "Path=/auth-service/openapi.yml" ]
+              filters: [ "SetPath=/openapi.yml" ]
+            - id: journal-openapi
+              uri: lb://journal-service
+              predicates: [ "Path=/journal-service/openapi.yml" ]
+              filters: [ "SetPath=/openapi.yml" ]
+            - id: report-openapi
+              uri: lb://report-service
+              predicates: [ "Path=/report-service/openapi.yml" ]
+              filters: [ "SetPath=/openapi.yml" ]
+
+# Swagger UI terpusat: http://localhost:8080/swagger-ui
+# Pilih service lewat dropdown "Select a definition". Server default di setiap kontrak adalah
+# http://localhost:8080, jadi "Try it out" langsung lewat gateway (satu origin, tanpa CORS).
+springdoc:
+  swagger-ui:
+    path: /swagger-ui
+    urls:
+      - name: auth-service
+        url: /auth-service/openapi.yml
+      - name: journal-service
+        url: /journal-service/openapi.yml
+      - name: report-service
+        url: /report-service/openapi.yml
+    urls-primary-name: journal-service
+
+# Header Authorization (HTTP Basic lab) diteruskan apa adanya ke service tujuan.
+# Rute aktif: GET http://localhost:8080/actuator/gateway/routes

@@ -1,0 +1,28 @@
+# PostgreSQL untuk lab Sesi 8.
+# Satu server, TIGA database terpisah: setiap service memiliki datanya sendiri
+# (auth_db, journal_db, report_db) dan tidak boleh query ke database service lain.
+#
+#   docker compose up -d
+#
+# Jika port 5432 sudah dipakai PostgreSQL lokal: POSTGRES_PORT=55432 docker compose up -d
+# lalu jalankan service dengan DB_PORT=55432.
+services:
+  postgres:
+    image: postgres:19-alpine3.24
+    container_name: autochem-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - ./docker/postgres/init-databases.sql:/docker-entrypoint-initdb.d/01-init-databases.sql:ro
+      - postgres19-data:/var/lib/postgresql
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U postgres" ]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  postgres19-data:

@@ -1,0 +1,70 @@
+openapi: 3.0.3
+info:
+  title: Reporting Service
+  version: 1.0.0
+  description: |
+    Neraca saldo & laporan. Pemilik read model (salinan saldo) di report_db.
+    Sumber kebenaran tetap ledger di journal-service: laporan bisa tertinggal (eventual consistency),
+    karena itu setiap respons menyertakan `source` dan `lastUpdatedAt`.
+    Konsumen: frontend, auditor.
+servers:
+  - url: http://localhost:8080
+    description: via API Gateway
+  - url: http://localhost:8083
+    description: langsung ke report-service
+paths:
+  /api/v1/reports/trial-balance:
+    get:
+      summary: Neraca saldo per tanggal
+      operationId: trialBalanceReport
+      parameters:
+        - { name: asOf, in: query, required: true, schema: { type: string, format: date, example: "2026-11-30" } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TrialBalanceReport" }
+        "400": { description: Parameter tidak valid }
+        "401": { description: Unauthorized (profile lab) }
+        "503":
+          description: journal-service tidak tersedia dan belum ada snapshot
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+components:
+  schemas:
+    TrialBalanceReport:
+      type: object
+      required: [ asOf, source, lastUpdatedAt, lines, totalDebit, totalCredit, balanced ]
+      properties:
+        asOf: { type: string, format: date }
+        source:
+          type: string
+          enum: [ LIVE, SNAPSHOT ]
+          description: LIVE = baru diambil dari journal-service, SNAPSHOT = salinan terakhir di report_db
+        lastUpdatedAt:
+          type: string
+          format: date-time
+          description: Waktu data dihitung oleh journal-service (tampilkan ke user)
+        lines:
+          type: array
+          items:
+            type: object
+            required: [ accountCode, accountName, accountType, debit, credit ]
+            properties:
+              accountCode: { type: string, example: "1102" }
+              accountName: { type: string, example: Bank }
+              accountType: { type: string, example: ASSET }
+              debit: { type: number }
+              credit: { type: number }
+        totalDebit: { type: number }
+        totalCredit: { type: number }
+        balanced: { type: boolean }
+    Problem:
+      type: object
+      properties:
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+# Kontrak disepakati & di-review SEBELUM implementasi (contract-first)

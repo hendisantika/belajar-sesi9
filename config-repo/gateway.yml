@@ -1,0 +1,16 @@
+# ---- config-repo/gateway.yml : khusus gateway ----
+# Route didefinisikan di gateway/src/main/resources/application.yml (lihat Step 13).
+# Di sini hanya tambahan: endpoint actuator gateway untuk melihat route aktif.
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health, info, refresh, gateway
+  endpoint:
+    gateway:
+      access: read-only   # endpoint gateway tidak aktif secara default; read-only = lihat route saja
+
+info:
+  service:
+    owner: gateway
+    data: tidak memiliki data (hanya routing)

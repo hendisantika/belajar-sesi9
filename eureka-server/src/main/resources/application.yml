@@ -1,0 +1,16 @@
+server:
+  port: 8761
+spring:
+  application:
+    name: eureka-server
+eureka:
+  instance:
+    hostname: localhost
+  client:
+    register-with-eureka: false      # server tidak mendaftarkan dirinya
+    fetch-registry: false            # dan tidak mengambil registry
+  server:
+    enable-self-preservation: false  # lab: instance mati cepat dihapus
+    eviction-interval-timer-in-ms: 5000
+
+# Dashboard: http://localhost:8761

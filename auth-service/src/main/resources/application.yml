@@ -1,0 +1,18 @@
+# pom.xml auth-service: eureka-client, starter-config, actuator, security, jdbc, flyway
+server:
+  port: ${SERVER_PORT:8081}         # port tetap lokal per service
+spring:
+  application:
+    name: auth-service              # = nama file di config-repo & ID di Eureka
+  config:
+    import: "optional:configserver:${CONFIG_SERVER_URL:http://localhost:8888}"
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui               # Swagger UI di /swagger-ui (default springdoc: /swagger-ui.html)
+    url: /openapi.yml               # Swagger UI menampilkan kontrak (contract-first)
+
+# Saat start:
+#   1. ambil auth-service.yml + application.yml dari config server (datasource auth_db)
+#   2. Flyway membuat tabel users & authorities
+#   3. daftar ke Eureka sebagai AUTH-SERVICE

@@ -1,0 +1,43 @@
+openapi: 3.0.3
+info:
+  title: Auth Service
+  version: 1.0.0
+  description: |
+    Pemilik data user, role & credential (auth_db).
+    Konsumen: gateway & semua service.
+    Keamanan lab: HTTP Basic. Produksi: JWT/OIDC (Sesi 10).
+servers:
+  - url: http://localhost:8080
+    description: via API Gateway
+  - url: http://localhost:8081
+    description: langsung ke auth-service
+security:
+  - basicAuth: [ ]
+paths:
+  /api/v1/auth/me:
+    get:
+      summary: Informasi user yang sedang login
+      operationId: me
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Me" }
+              example: { username: budi, roles: [ ROLE_ACCOUNTANT ] }
+        "401": { description: Unauthorized }
+components:
+  securitySchemes:
+    basicAuth:
+      type: http
+      scheme: basic
+  schemas:
+    Me:
+      type: object
+      required: [ username, roles ]
+      properties:
+        username: { type: string }
+        roles:
+          type: array
+          items: { type: string, example: ROLE_ACCOUNTANT }
+# Kontrak disepakati & di-review SEBELUM implementasi (contract-first)

@@ -1,0 +1,17 @@
+server:
+  port: ${SERVER_PORT:8083}         # port tetap lokal per service
+spring:
+  application:
+    name: report-service            # = nama file di config-repo & ID di Eureka
+  config:
+    import: "optional:configserver:${CONFIG_SERVER_URL:http://localhost:8888}"
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui               # Swagger UI di /swagger-ui (default springdoc: /swagger-ui.html)
+    url: /openapi.yml               # Swagger UI menampilkan kontrak (contract-first)
+
+# Saat start:
+#   1. ambil report-service.yml + application.yml dari config server (report_db, base-url journal-service)
+#   2. daftar ke Eureka sebagai REPORT-SERVICE
+#   3. memanggil http://journal-service -> instance dipilih lewat Eureka (client-side load balancing)

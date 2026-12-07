@@ -1,0 +1,17 @@
+# ---- config-repo/report-service.yml : khusus report-service (pemilik read model laporan) ----
+spring:
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/report_db
+    username: ${REPORT_DB_USER:report}
+    password: ${REPORT_DB_PASS:report}
+  flyway:
+    enabled: true
+
+report:
+  journal-service:
+    base-url: http://journal-service   # nama logis di Eureka, BUKAN host:port
+
+info:
+  service:
+    owner: report-service
+    data: trial_balance_snapshot (read model / salinan saldo)

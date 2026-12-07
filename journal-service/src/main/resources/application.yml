@@ -1,0 +1,21 @@
+# pom.xml journal-service, tambahkan:
+#   org.springframework.cloud:spring-cloud-starter-netflix-eureka-client
+#   org.springframework.cloud:spring-cloud-starter-config
+#   org.springframework.boot:spring-boot-starter-actuator
+
+server:
+  port: ${SERVER_PORT:8082}          # port tetap lokal per service (SERVER_PORT=8092 untuk instance kedua)
+spring:
+  application:
+    name: journal-service            # = nama file di config-repo & ID di Eureka
+  config:
+    import: "optional:configserver:${CONFIG_SERVER_URL:http://localhost:8888}"
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui               # Swagger UI di /swagger-ui (default springdoc: /swagger-ui.html)
+    url: /openapi.yml                # Swagger UI menampilkan kontrak (contract-first)
+
+# Saat start:
+#   1. ambil journal-service.yml + application.yml dari config server
+#   2. daftar ke Eureka sebagai JOURNAL-SERVICE

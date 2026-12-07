@@ -1,0 +1,36 @@
+version: 2
+
+updates:
+  - package-ecosystem: maven
+    directory: /
+    schedule:
+      interval: daily
+      time: "05:00"
+      timezone: Asia/Jakarta
+    open-pull-requests-limit: 10
+    labels: [ dependencies, java ]
+    groups:
+      spring:
+        patterns:
+          - "org.springframework*"
+      maven-minor-patch:
+        update-types: [ minor, patch ]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: daily
+      time: "05:00"
+      timezone: Asia/Jakarta
+    labels: [ dependencies, github-actions ]
+    groups:
+      actions:
+        patterns: [ "*" ]
+
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: daily
+      time: "05:00"
+      timezone: Asia/Jakarta
+    labels: [ dependencies, docker ]
