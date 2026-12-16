@@ -22,7 +22,7 @@
         <java.version>25</java.version>
         <!-- 2025.0.x: Boot 3.5 | 2025.1.x: Boot 4.0 | 2026.0.x: Boot 4.2 -->
         <spring-cloud.version>2026.0.0</spring-cloud.version>
-        <springdoc.version>3.2.1</springdoc.version>
+        <springdoc.version>3.3.0</springdoc.version>
     </properties>
 
     <modules>
